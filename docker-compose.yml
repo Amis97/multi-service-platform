@@ -1,0 +1,93 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-spec/main/schema/compose-spec.json
+services:
+
+  shop-app:
+    build: ./shop-app
+    ports:
+      - "127.0.0.1:5001:5001"
+    depends_on:
+      product-api:
+        condition: service_healthy
+      inventory-api:
+        condition: service_healthy
+      order-api:
+        condition: service_healthy
+
+  product-api:
+    build: ./product-api
+    environment:
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+      DATABASE_USER: product_user
+      DATABASE_PASSWORD: ${PRODUCT_DB_PASSWORD}
+      DATABASE_NAME: product_db
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5002/ready', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      db:
+        condition: service_healthy
+
+  inventory-api:
+    build: ./inventory-api
+    environment:
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+      DATABASE_USER: inventory_user
+      DATABASE_PASSWORD: ${INVENTORY_DB_PASSWORD}
+      DATABASE_NAME: inventory_db
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5002/ready', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      db:
+        condition: service_healthy
+
+  order-api:
+    build: ./order-api
+    environment:
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+      DATABASE_USER: order_user
+      DATABASE_PASSWORD: ${ORDER_DB_PASSWORD}
+      DATABASE_NAME: order_db
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5002/ready', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      db:
+        condition: service_healthy
+      product-api:
+        condition: service_healthy
+      inventory-api:
+        condition: service_healthy
+
+
+
+
+  db:
+    image: postgres:17
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment: 
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}      
+      POSTGRES_DB: shop_db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d shop_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  postgres_data:
